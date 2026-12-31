@@ -1,0 +1,85 @@
+# Shotcut - Project aliases and functions
+# All commands defined here, sourced by .salias
+# Run 'help' to see all available commands
+
+# ── Environment ──
+set -gx SHOTCUT_ROOT (path resolve (status dirname))
+set -gx SHOTCUT_DEBUG $SHOTCUT_ROOT/build/cc-debug-linux
+set -gx SHOTCUT_RELEASE $SHOTCUT_ROOT/build/release
+set -gx SHOTCUT_PREFIX $HOME/.local
+
+function install --description "Install build packages and configure the debug build"
+    sudo pacman -S --needed base-devel cmake ninja pkgconf \
+        qt6-base qt6-declarative qt6-charts qt6-multimedia qt6-websockets \
+        qt6-tools qt6-shadertools mlt fftw frei0r-plugins ffmpeg sdl2-compat \
+        libx11 vulkan-headers
+    or return 1
+    configure
+end
+
+# ── Help ──
+function help
+    clear
+    cat $SHOTCUT_ROOT/.salias_help.txt
+end
+
+# ── Build and run ──
+# hidden from help: build runs this when needed
+function configure --description "Configure the debug build"
+    # A subshell keeps the caller's directory: --preset reads the current one.
+    fish --no-config -c 'cd $SHOTCUT_ROOT; and cmake --preset cc-debug-linux -DBUILD_DOCS=OFF -DSHOTCUT_BUILD_TESTS=ON'
+end
+
+function build --description "Build the debug app and tests"
+    if not test -f $SHOTCUT_DEBUG/build.ninja
+        configure; or return 1
+    end
+    cmake --build $SHOTCUT_DEBUG $argv
+end
+
+function run --description "Build if needed, then run the debug app"
+    build; or return 1
+    $SHOTCUT_DEBUG/src/shotcut $argv
+end
+
+function tests --description "Build, then run the C++ tests; optional name filter"
+    build; or return 1
+    set -l filter
+    test (count $argv) -gt 0; and set filter -R $argv[1]
+    QT_QPA_PLATFORM=offscreen ctest --test-dir $SHOTCUT_DEBUG --output-on-failure $filter
+end
+
+# ── Install onto this machine ──
+function deploy --description "Build a release and install it to ~/.local"
+    # RPATH lets the installed app find libCuteLogger in ~/.local/lib.
+    cmake -S $SHOTCUT_ROOT -B $SHOTCUT_RELEASE -G Ninja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCMAKE_INSTALL_PREFIX=$SHOTCUT_PREFIX \
+        -DCMAKE_INSTALL_LIBDIR=lib \
+        '-DCMAKE_INSTALL_RPATH=$ORIGIN/../lib' \
+        -DCLANG_FORMAT=OFF
+    and cmake --build $SHOTCUT_RELEASE
+    and cmake --install $SHOTCUT_RELEASE
+end
+
+function undeploy --description "Remove the files deploy installed"
+    set -l manifest $SHOTCUT_RELEASE/install_manifest.txt
+    if not test -f $manifest
+        echo "Nothing to remove: $manifest not found"
+        return 1
+    end
+    while read -l file
+        if test -e "$file"
+            command rm -- "$file"; or return 1
+        end
+    end <$manifest
+    command rm -- $manifest
+    echo "Removed. 'shotcut' now starts the packaged version."
+end
+
+# ── Update ──
+function update --description "Sync the fork from upstream, then rebuild"
+    gitupdate; or return 1
+    configure; or return 1
+    build; or return 1
+end

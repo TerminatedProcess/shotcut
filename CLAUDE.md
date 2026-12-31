@@ -24,6 +24,8 @@ ctest --test-dir build/cc-debug-linux -R '^subtitles$' --output-on-failure   # o
 build/cc-debug-linux/tests/test_subtitles <functionName>                      # one test function
 ```
 
+The owner's fish commands in `.salias_f` (`install`, `build`, `run`, `tests`, `deploy`, `undeploy`, `update`) wrap these steps. `deploy` installs a release build to `~/.local`, which takes precedence over the packaged `/usr/bin/shotcut`. Keep `.salias_help.txt` in sync when changing them.
+
 - System Qt works; `~/Qt/6.10.3` is not required.
 - `BUILD_DOCS=OFF` is needed because the preset turns docs on and CMake does not find Arch's `/usr/lib/qt6/bin/qdoc`.
 - The `vulkan-headers` package is required. Without it, configure succeeds but `src/hdrpreviewwindow.cpp` fails on an incomplete `QVulkanInstance`.

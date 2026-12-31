@@ -1,0 +1,12 @@
+SETUP
+  install           Install build packages and configure (uses sudo)
+  update            Sync the fork from upstream, then rebuild
+
+DEVELOP
+  build             Build the debug app and tests
+  run [file]        Build if needed, then start the debug app
+  tests [name]      Run all C++ tests, or only those matching name
+
+THIS MACHINE
+  deploy            Build a release and install it to ~/.local
+  undeploy          Remove it and go back to the packaged Shotcut
